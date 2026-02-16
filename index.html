@@ -1,0 +1,189 @@
+<!--html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management GUI</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        button { margin: 5px; padding: 8px 12px; }
+        input { margin: 5px; padding: 6px; }
+        #userList { margin-top: 20px; border: 1px solid #ccc; padding: 10px; }
+        .user-item { margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; }
+        .form-section { display: none; margin-top: 20px; border: 1px solid #ccc; padding: 15px; }
+        .active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>User Management GUI</h1>
+        <button onclick="showAllUsers()">Show All Users</button>
+        <button onclick="toggleForm('create')">Create User</button>
+        <button onclick="toggleForm('delete')">Delete User</button>
+        <button onclick="toggleForm('edit')">Edit User</button>
+        <button onclick="toggleForm('search')">Search Users</button>
+
+        <div id="createForm" class="form-section">
+            <h2>Create User</h2>
+            <input type="text" id="createName" placeholder="Name">
+            <input type="text" id="createUsername" placeholder="Username">
+            <input type="email" id="createEmail" placeholder="Email">
+            <input type="date" id="createDob" placeholder="DOB (YYYY-MM-DD)">
+            <button onclick="createUser()">Submit</button>
+        </div>
+
+        <div id="deleteForm" class="form-section">
+            <h2>Delete User</h2>
+            <input type="text" id="deleteUsername" placeholder="Username">
+            <button onclick="deleteUser()">Submit</button>
+        </div>
+
+        <div id="editForm" class="form-section">
+            <h2>Edit User</h2>
+            <input type="text" id="editUsername" placeholder="Username to edit">
+            <button onclick="loadUserForEdit()">Load User</button>
+            <div id="editFields" style="display: none;">
+                <input type="text" id="editName" placeholder="New Name (optional)">
+                <input type="email" id="editEmail" placeholder="New Email (optional)">
+                <input type="date" id="editDob" placeholder="New DOB (optional)">
+                <button onclick="submitEdit()">Submit Changes</button>
+            </div>
+        </div>
+
+        <div id="searchForm" class="form-section">
+            <h2>Search Users</h2>
+            <input type="text" id="searchTerm" placeholder="Search by name or username">
+            <button onclick="searchUsers()">Submit</button>
+        </div>
+
+        <div id="userList"></div>
+    </div>
+
+    <script>
+        // Use localStorage 🤣 tired to create a server bro
+        function getUsers() {
+            return JSON.parse(localStorage.getItem('users')) || [];
+        }
+
+        function saveUsers(users) {
+            localStorage.setItem('users', JSON.stringify(users));
+        }
+
+        function showAllUsers() {
+            const users = getUsers();
+            renderUsers(users, 'All Users:');
+        }
+
+        function createUser() {
+            const name = document.getElementById('createName').value.trim();
+            const username = document.getElementById('createUsername').value.trim();
+            const email = document.getElementById('createEmail').value.trim();
+            const dob = document.getElementById('createDob').value;
+
+            if (!name || !username || !email || !dob) {
+                alert('All fields required');
+                return;
+            }
+
+            const users = getUsers();
+            if (users.find(u => u.username === username)) {
+                alert('Username exists');
+                return;
+            }
+
+            users.push({ name, username, email, dob });
+            saveUsers(users);
+            alert('User created');
+            clearForm('create');
+            toggleForm();
+        }
+
+        function deleteUser() {
+            const username = document.getElementById('deleteUsername').value.trim();
+            let users = getUsers();
+            users = users.filter(u => u.username !== username);
+            saveUsers(users);
+            alert(username ? 'User deleted (if existed)' : 'No username provided');
+            clearForm('delete');
+            toggleForm();
+        }
+
+        let currentEditUsername = null;
+        function loadUserForEdit() {
+            currentEditUsername = document.getElementById('editUsername').value.trim();
+            const users = getUsers();
+            const user = users.find(u => u.username === currentEditUsername);
+            if (!user) {
+                alert('User not found');
+                return;
+            }
+            document.getElementById('editName').value = '';
+            document.getElementById('editEmail').value = '';
+            document.getElementById('editDob').value = '';
+            document.getElementById('editFields').style.display = 'block';
+            alert(`Loaded: ${user.name} | ${user.email} | ${user.dob}`);
+        }
+
+        function submitEdit() {
+            if (!currentEditUsername) return;
+            const newName = document.getElementById('editName').value.trim();
+            const newEmail = document.getElementById('editEmail').value.trim();
+            const newDob = document.getElementById('editDob').value;
+
+            const users = getUsers();
+            const userIndex = users.findIndex(u => u.username === currentEditUsername);
+            if (userIndex === -1) return;
+
+            if (newName) users[userIndex].name = newName;
+            if (newEmail) users[userIndex].email = newEmail;
+            if (newDob) users[userIndex].dob = newDob;
+
+            saveUsers(users);
+            alert('User updated');
+            clearForm('edit');
+            toggleForm();
+            currentEditUsername = null;
+        }
+
+        function searchUsers() {
+            const term = document.getElementById('searchTerm').value.trim().toLowerCase();
+            const users = getUsers().filter(u => 
+                u.name.toLowerCase().includes(term) || u.username.toLowerCase().includes(term)
+            );
+            renderUsers(users, 'Search Results:');
+            clearForm('search');
+        }
+
+        function renderUsers(users, title) {
+            const list = document.getElementById('userList');
+            list.innerHTML = `<h2>${title}</h2>`;
+            if (users.length === 0) {
+                list.innerHTML += '<p>No users found.</p>';
+                return;
+            }
+            users.forEach(u => {
+                const div = document.createElement('div');
+                div.className = 'user-item';
+                div.textContent = `${u.name} | @${u.username} | ${u.email} | DOB: ${u.dob}`;
+                list.appendChild(div);
+            });
+        }
+
+        function toggleForm(formId) {
+            const forms = document.querySelectorAll('.form-section');
+            forms.forEach(f => f.classList.remove('active'));
+            if (formId) {
+                document.getElementById(`${formId}Form`).classList.add('active');
+            }
+            document.getElementById('userList').innerHTML = '';
+        }
+
+        function clearForm(formId) {
+            const inputs = document.getElementById(`${formId}Form`).querySelectorAll('input');
+            inputs.forEach(i => i.value = '');
+        }
+    </script>
+</body>
+</html>
